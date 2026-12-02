@@ -27,10 +27,14 @@ void LibraryIndex::setGames(const QVector<Game> &games) {
     m_order[3] = names; std::stable_sort(m_order[3].begin(), m_order[3].end(), [&](int a, int b) { return games[a].installed > games[b].installed; });
 }
 QVector<Game> LibraryIndex::query(const LibraryFilter &filter, qint64 now) const {
-    const QString text = normalize(filter.text); QVector<Game> result; result.reserve(m_games.size());
+    const QStringList terms = normalize(filter.text).simplified().split(' ', Qt::SkipEmptyParts);
+    QVector<Game> result; result.reserve(m_games.size());
     for (int i : m_order[qBound(0, filter.order, 3)]) {
         const auto &game = m_games[i];
-        if (!text.isEmpty() && !m_names[i].contains(text)) continue;
+        const auto &name = m_names[i];
+        if (!std::all_of(terms.cbegin(), terms.cend(), [&name](const QString &term) {
+            return name.contains(term);
+        })) continue;
         if (filter.favoritesOnly && !filter.favorites.contains(m_keys[i])) continue;
         if (filter.collectionOnly && !filter.collection.contains(m_keys[i])) continue;
         if (filter.status == 1 && !game.installed) continue;

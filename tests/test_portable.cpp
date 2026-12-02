@@ -54,6 +54,30 @@ private slots:
         const auto before = TestAnimation::decodedRgba(source, ffmpeg), after = TestAnimation::decodedRgba(destination, ffmpeg); QVERIFY(!before.isEmpty());
         QCOMPARE(before.size(), 32 * 48 * 4 * 30); QCOMPARE(CacheStore::hash(after), CacheStore::hash(before));
     }
+    void librarySearchMatchesAllTermsInAnyOrder() {
+        Game wildHunt;
+        wildHunt.appId = 1;
+        wildHunt.name = "The Witcher 3: Wild Hunt";
+        Game other;
+        other.appId = 2;
+        other.name = "The Witcher";
+        LibraryIndex index;
+        index.setGames({wildHunt, other});
+        LibraryFilter filter;
+        for (const QString query : {QString("witcher hunt"), QString("  HÚN\twitch  ")}) {
+            filter.text = query;
+            const auto matches = index.query(filter);
+            QCOMPARE(matches.size(), 1);
+            QCOMPARE(matches.first().appId, wildHunt.appId);
+        }
+        filter.favoritesOnly = true;
+        filter.favorites.insert(other.key());
+        QVERIFY(index.query(filter).isEmpty());
+        filter.text = " \t ";
+        const auto favorites = index.query(filter);
+        QCOMPARE(favorites.size(), 1);
+        QCOMPARE(favorites.first().appId, other.appId);
+    }
     void naturalOrderEvenWithCLocale() {
         const QLocale previous; QLocale::setDefault(QLocale::c());
         LibraryIndex index; Game a, b; a.appId = 10; a.name = "Game 10"; b.appId = 2; b.name = "Game 2";

@@ -19,8 +19,14 @@ int main(int argc, char **argv) {
     QList<double> indexed, legacy; qint64 checksum = 0;
     for (const QString &query : {QString("juego"), QString("galaxia 1"), QString("987"), QString("galaxia"), QString("juego 2"), QString("missing"), QString("juego"), QString("galaxia 2"), QString("juego")}) {
         timer.restart(); LibraryFilter filter; filter.text = query; const auto result = index.query(filter); indexed.append(timer.nsecsElapsed() / 1e6); checksum += result.size();
-        timer.restart(); QVector<Game> previous; const QString normalizedQuery = LibraryIndex::normalize(query);
-        for (const auto &game : games) if (LibraryIndex::normalize(game.name).contains(normalizedQuery)) previous.append(game);
+        timer.restart(); QVector<Game> previous;
+        const auto terms = LibraryIndex::normalize(query).simplified().split(' ', Qt::SkipEmptyParts);
+        for (const auto &game : games) {
+            const auto name = LibraryIndex::normalize(game.name);
+            if (std::all_of(terms.cbegin(), terms.cend(), [&name](const QString &term) {
+                return name.contains(term);
+            })) previous.append(game);
+        }
         std::stable_sort(previous.begin(), previous.end(), [](const Game &a, const Game &b) { return a.name.localeAwareCompare(b.name) < 0; });
         legacy.append(timer.nsecsElapsed() / 1e6);
         if (result.size() != previous.size()) return 3;
